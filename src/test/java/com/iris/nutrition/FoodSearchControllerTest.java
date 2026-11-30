@@ -60,15 +60,25 @@ class FoodSearchControllerTest {
                 "usda:173944", "Chicken, broiler or fryers, breast, meat only, raw", null,
                 new BigDecimal("100"), "g",
                 new BigDecimal("120.0"), new BigDecimal("22.5"), new BigDecimal("0.0"), new BigDecimal("2.62"),
-                null, null, new BigDecimal("45.0"), null, null, null);
-        when(foodSearchService.search("chicken breast")).thenReturn(List.of(result));
+                null, null, new BigDecimal("45.0"), null, null, null, "usda", List.of());
+        when(foodSearchService.search(userId, "chicken breast", false)).thenReturn(List.of(result));
 
         mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", "chicken breast"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].sourceId").value("usda:173944"))
                 .andExpect(jsonPath("$[0].name").value("Chicken, broiler or fryers, breast, meat only, raw"));
 
-        verify(foodSearchService).search("chicken breast");
+        verify(foodSearchService).search(userId, "chicken breast", false);
+    }
+
+    @Test
+    void search_localScopeSkipsExternalSources() throws Exception {
+        when(foodSearchService.search(userId, "dal", true)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", "dal").param("scope", "local"))
+                .andExpect(status().isOk());
+
+        verify(foodSearchService).search(userId, "dal", true);
     }
 
     @Test

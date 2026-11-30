@@ -1,21 +1,22 @@
 package com.iris.nutrition.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * A food/drink match returned by {@code GET /api/v1/nutrition/food-search}, used
  * to prepopulate {@link FoodEntryRequest}'s nutrition fields when the user picks
- * a search result instead of typing calories/macros by hand. Fields mirror
- * {@link FoodEntryResponse} (minus the entry-specific id/mealType/notes/consumedAt)
- * so the mobile client can reuse one nutrition-fields shape for both.
+ * a search result instead of typing calories/macros by hand.
  *
- * <p>Nutrient values are per {@code baseServingSize} {@code baseServingUnit},
- * which is always 100 g or 100 ml (USDA's search basis). {@code suggestedServingSize}
- * and {@code suggestedServingUnit} carry the product label's serving when USDA
- * has one (Branded foods), so the client can default to it and scale.
+ * <p>Nutrient values are per {@code baseServingSize} {@code baseServingUnit}
+ * (100 g / 100 ml for reference and packaged foods, or e.g. 1 serving for a
+ * user's recipe). {@code portions} lists named amounts in that same unit, so the
+ * client can offer "1 katori" or "1 bar" and scale linearly.
  *
- * <p>{@code sourceId} is prefixed with the data source ("usda:173944") so more
- * sources (Nutritionix, Edamam) can be added later behind the same shape.
+ * <p>{@code source} is one of {@code custom}, {@code indb}, {@code off} (Open Food
+ * Facts) or {@code usda}; {@code sourceId} is prefixed with it ("usda:173944").
+ * {@code suggestedServingSize}/{@code Unit} are kept for older clients and mirror
+ * the first portion.
  */
 public record FoodSearchResult(
         String sourceId,
@@ -32,5 +33,12 @@ public record FoodSearchResult(
         BigDecimal sodiumMg,
         BigDecimal caffeineMg,
         BigDecimal suggestedServingSize,
-        String suggestedServingUnit
-) { }
+        String suggestedServingUnit,
+        String source,
+        List<FoodPortion> portions
+) {
+    /** Lower-cased name + brand, used to drop the same product reported by two sources. */
+    public String dedupeKey() {
+        return (name == null ? "" : name.trim().toLowerCase()) + "|" + (brand == null ? "" : brand.trim().toLowerCase());
+    }
+}

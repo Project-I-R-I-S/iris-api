@@ -1,161 +1,103 @@
 package com.iris.nutrition;
 
+import com.iris.common.exception.ExternalServiceException;
 import com.iris.nutrition.dto.FoodSearchResult;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
 
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.http.HttpMethod.GET;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestToUriTemplate;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FoodSearchServiceTest {
 
-    private static final String BASE_URL = "https://api.nal.usda.gov/fdc/v1";
+    private final UUID userId = UUID.randomUUID();
 
-    private static final String CHICKEN_BREAST_JSON = """
-            {
-              "foods": [
-                {
-                  "fdcId": 173944,
-                  "description": "Chicken, broiler or fryers, breast, meat only, raw",
-                  "brandOwner": null,
-                  "servingSize": 100,
-                  "servingSizeUnit": "g",
-                  "foodNutrients": [
-                    {"nutrientName": "Energy", "unitName": "KCAL", "value": 120.0},
-                    {"nutrientName": "Protein", "unitName": "G", "value": 22.5},
-                    {"nutrientName": "Total lipid (fat)", "unitName": "G", "value": 2.62},
-                    {"nutrientName": "Carbohydrate, by difference", "unitName": "G", "value": 0.0},
-                    {"nutrientName": "Sodium, Na", "unitName": "MG", "value": 45.0}
-                  ]
-                }
-              ]
+    private static FoodSearchResult result(String source, String name, String brand) {
+        return new FoodSearchResult(source + ":" + name, name, brand, BigDecimal.valueOf(100), "g",
+                BigDecimal.TEN, null, null, null, null, null, null, null, null, null, source, List.of());
+    }
+
+    private static FoodSource source(String name, boolean external, List<FoodSearchResult> results) {
+        return new FoodSource() {
+            public String name() { return name; }
+            public boolean external() { return external; }
+            public List<FoodSearchResult> search(UUID u, String q) { return results; }
+        };
+    }
+
+    private static FoodSource failing(String name, boolean external) {
+        return new FoodSource() {
+            public String name() { return name; }
+            public boolean external() { return external; }
+            public List<FoodSearchResult> search(UUID u, String q) { throw new IllegalStateException("down"); }
+        };
+    }
+
+    private static FoodSource slow(String name) {
+        return new FoodSource() {
+            public String name() { return name; }
+            public boolean external() { return true; }
+            public List<FoodSearchResult> search(UUID u, String q) {
+                try { Thread.sleep(2_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                return List.of(result(name, "late", null));
             }
-            """;
-
-    private MockRestServiceServer server;
-    private FoodSearchService foodSearchService;
-
-    @BeforeEach
-    void setUp() {
-        RestClient.Builder builder = RestClient.builder();
-        server = MockRestServiceServer.bindTo(builder).build();
-        foodSearchService = new FoodSearchService(builder, BASE_URL, "TEST_KEY");
-    }
-
-    private void expectSearchRequest(String query, String responseJson) {
-        server.expect(method(GET))
-                .andExpect(requestToUriTemplate(
-                        BASE_URL + "/foods/search?query={query}&pageSize={pageSize}&api_key={apiKey}",
-                        query, 15, "TEST_KEY"))
-                .andRespond(withSuccess(responseJson, MediaType.APPLICATION_JSON));
+        };
     }
 
     @Test
-    void search_mapsUsdaResponseOntoFoodSearchResult() {
-        expectSearchRequest("chicken breast", CHICKEN_BREAST_JSON);
+    void keepsSourcePriorityOrderAndDropsDuplicates() {
+        var service = new FoodSearchService(List.of(
+                source("catalog", false, List.of(result("indb", "Dal tadka", null))),
+                source("off", true, List.of(result("off", "Bhujia", "Haldiram's"), result("off", "dal tadka", null))),
+                source("usda", true, List.of(result("usda", "Lentils, cooked", null)))
+        ), Duration.ofSeconds(2));
 
-        List<FoodSearchResult> results = foodSearchService.search("chicken breast");
+        List<FoodSearchResult> out = service.search(userId, "dal");
 
-        assertThat(results).hasSize(1);
-        FoodSearchResult result = results.get(0);
-        assertThat(result.sourceId()).isEqualTo("usda:173944");
-        assertThat(result.name()).isEqualTo("Chicken, broiler or fryers, breast, meat only, raw");
-        assertThat(result.baseServingSize()).isEqualByComparingTo("100");
-        assertThat(result.baseServingUnit()).isEqualTo("g");
-        assertThat(result.calories()).isEqualByComparingTo("120.0");
-        assertThat(result.proteinG()).isEqualByComparingTo("22.5");
-        assertThat(result.fatG()).isEqualByComparingTo("2.62");
-        assertThat(result.carbsG()).isEqualByComparingTo("0.0");
-        assertThat(result.sodiumMg()).isEqualByComparingTo("45.0");
-        assertThat(result.fiberG()).isNull();
-        assertThat(result.caffeineMg()).isNull();
-
-        server.verify();
+        assertThat(out).extracting(FoodSearchResult::name).containsExactly("Dal tadka", "Bhujia", "Lentils, cooked");
     }
 
     @Test
-    void search_cachesResultsForTheSameQueryCaseInsensitively() {
-        // Only one HTTP call is expected — the second and third searches
-        // below must be served from cache instead of hitting USDA again.
-        expectSearchRequest("chicken breast", CHICKEN_BREAST_JSON);
+    void oneFailingSourceOnlyCostsItsOwnResults() {
+        var service = new FoodSearchService(List.of(
+                source("catalog", false, List.of(result("indb", "Poha", null))),
+                failing("off", true),
+                failing("usda", true)
+        ), Duration.ofSeconds(2));
 
-        foodSearchService.search("Chicken Breast");
-        foodSearchService.search("chicken breast");
-        foodSearchService.search("  CHICKEN BREAST  ");
-
-        server.verify();
+        assertThat(service.search(userId, "poha")).extracting(FoodSearchResult::name).containsExactly("Poha");
     }
 
     @Test
-    void search_brandedFoodsStayPer100gAndExposeLabelServingAsSuggestion() {
-        // USDA's search endpoint reports Branded nutrients per 100 g even when the
-        // label serving is 28 g; treating them as per-serving over-counted by ~3.5x.
-        expectSearchRequest("granola", """
-                {"foods": [{
-                  "fdcId": 1, "description": "Granola", "brandOwner": "Acme",
-                  "servingSize": 28, "servingSizeUnit": "GRM",
-                  "foodNutrients": [
-                    {"nutrientName": "Energy", "unitName": "kJ", "value": 1970.0},
-                    {"nutrientName": "Energy", "unitName": "KCAL", "value": 471.0},
-                    {"nutrientName": "Protein", "unitName": "G", "value": 10.7}
-                  ]
-                }]}
-                """);
+    void slowSourceIsDroppedAfterTheBudget() {
+        var service = new FoodSearchService(List.of(
+                source("catalog", false, List.of(result("indb", "Idli", null))),
+                slow("usda")
+        ), Duration.ofMillis(200));
 
-        FoodSearchResult result = foodSearchService.search("granola").get(0);
+        long start = System.nanoTime();
+        List<FoodSearchResult> out = service.search(userId, "idli");
 
-        assertThat(result.baseServingSize()).isEqualByComparingTo("100");
-        assertThat(result.baseServingUnit()).isEqualTo("g");
-        assertThat(result.calories()).isEqualByComparingTo("471.0");
-        assertThat(result.suggestedServingSize()).isEqualByComparingTo("28");
-        assertThat(result.suggestedServingUnit()).isEqualTo("g");
+        assertThat(out).extracting(FoodSearchResult::name).containsExactly("Idli");
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(1_500));
     }
 
     @Test
-    void search_mapsUsdaMillilitreCodeAndIgnoresKilojoules() {
-        expectSearchRequest("cola", """
-                {"foods": [{
-                  "fdcId": 2, "description": "Cola", "brandOwner": "Fizz",
-                  "servingSize": 355, "servingSizeUnit": "MLT",
-                  "foodNutrients": [
-                    {"nutrientName": "Energy", "unitName": "kJ", "value": 176.0},
-                    {"nutrientName": "Caffeine", "unitName": "MG", "value": 9.0}
-                  ]
-                }]}
-                """);
+    void everySourceFailingIsA503() {
+        var service = new FoodSearchService(List.of(failing("catalog", false), failing("usda", true)), Duration.ofSeconds(1));
 
-        FoodSearchResult result = foodSearchService.search("cola").get(0);
-
-        assertThat(result.baseServingUnit()).isEqualTo("ml");
-        assertThat(result.suggestedServingUnit()).isEqualTo("ml");
-        assertThat(result.calories()).isNull();
-        assertThat(result.caffeineMg()).isEqualByComparingTo("9.0");
+        assertThatThrownBy(() -> service.search(userId, "rice")).isInstanceOf(ExternalServiceException.class);
     }
 
     @Test
-    void search_wrapsUsdaFailuresAsExternalServiceException() {
-        server.expect(method(GET)).andRespond(
-                org.springframework.test.web.client.response.MockRestResponseCreators.withStatus(
-                        org.springframework.http.HttpStatus.TOO_MANY_REQUESTS));
+    void emptyResultsAreNotAFailure() {
+        var service = new FoodSearchService(List.of(source("catalog", false, List.of()), source("usda", true, List.of())),
+                Duration.ofSeconds(1));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> foodSearchService.search("rice"))
-                .isInstanceOf(com.iris.common.exception.ExternalServiceException.class);
-    }
-
-    @Test
-    void search_returnsEmptyListWhenUsdaHasNoMatches() {
-        expectSearchRequest("asdfghjkl", "{\"foods\": []}");
-
-        List<FoodSearchResult> results = foodSearchService.search("asdfghjkl");
-
-        assertThat(results).isEmpty();
+        assertThat(service.search(userId, "zzzz")).isEmpty();
     }
 }
