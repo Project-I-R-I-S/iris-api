@@ -2,171 +2,118 @@ package com.iris.nutrition;
 
 import com.iris.common.exception.ExternalServiceException;
 import com.iris.nutrition.dto.FoodSearchResult;
-import com.iris.nutrition.dto.UsdaSearchResponse;
-import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
-import java.math.BigDecimal;
-import java.util.HashMap;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
- * Looks up food nutrition data so the Add Food screen can prepopulate
- * calories/macros for a food the user picks, instead of the user typing them
- * in by hand (see {@code FoodSearchController}). USDA FoodData Central is the
- * only source wired up for now; more sources (Nutritionix, Edamam) can be
- * added later as additional adapters behind {@link #search}, returning the
- * same {@link FoodSearchResult} shape, once API keys for them are available.
+ * Hybrid food search. Results come from several sources, in priority order:
+ * <ol>
+ *   <li>the user's own custom foods and recipes, then imported reference foods
+ *       such as the Indian Nutrient Databank ({@link CatalogFoodSource});</li>
+ *   <li>Open Food Facts for packaged products ({@link OpenFoodFactsSource});</li>
+ *   <li>USDA FoodData Central for generic foods ({@link UsdaFoodSource}).</li>
+ * </ol>
+ * External sources run in parallel under a shared time budget. A source that
+ * fails or runs out of time is skipped and logged, so a slow third party only
+ * costs its own results. Only when every source fails is the search a 503.
  */
 @Service
 public class FoodSearchService {
 
-    private static final int MAX_RESULTS = 15;
-    private static final int CACHE_MAX_ENTRIES = 200;
-    private static final long CACHE_TTL_MILLIS = 10 * 60 * 1000L;
+    private static final Logger log = LoggerFactory.getLogger(FoodSearchService.class);
+    static final int MAX_RESULTS = 25;
 
-    // Mirrors AddFoodScreen.tsx's SERVING_UNITS list — USDA's servingSizeUnit
-    // is normalized onto this set so the mobile serving-unit dropdown always
-    // has a matching value to preselect.
-    private static final List<String> KNOWN_UNITS =
-            List.of("g", "kg", "mg", "ml", "l", "oz", "lb", "cup", "tbsp", "tsp", "piece(s)", "slice(s)", "serving");
+    private final List<FoodSource> sources;
+    private final Duration externalBudget;
 
-    // USDA's search endpoint reports every nutrient per 100 g (or per 100 ml
-    // for liquids), for all data types, Branded included. The food's own
-    // servingSize is only a label hint, so results are always based on 100.
-    private static final BigDecimal PER_100 = BigDecimal.valueOf(100);
-
-    // USDA serving-unit codes -> our unit names.
-    private static final Map<String, String> USDA_UNIT_ALIASES = Map.of(
-            "grm", "g",
-            "mlt", "ml"
-    );
-
-    // USDA nutrientName -> the FoodSearchResult field it fills. Matched by
-    // name rather than nutrientId, since ids aren't perfectly stable across
-    // USDA's Foundation/SR Legacy/Branded food data types. Energy is handled
-    // separately (see isKcalEnergy) because USDA reports it in both kcal and kJ.
-    private static final Map<String, String> NUTRIENT_NAME_TO_FIELD = Map.of(
-            "Protein", "proteinG",
-            "Carbohydrate, by difference", "carbsG",
-            "Total lipid (fat)", "fatG",
-            "Fiber, total dietary", "fiberG",
-            "Sugars, total including NLEA", "sugarG",
-            "Sodium, Na", "sodiumMg",
-            "Caffeine", "caffeineMg"
-    );
-
-    private final RestClient usdaClient;
-    private final String apiKey;
-    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
-
-    public FoodSearchService(RestClient.Builder restClientBuilder,
-                              @Value("${iris.nutrition.usda.base-url}") String baseUrl,
-                              @Value("${iris.nutrition.usda.api-key}") String apiKey) {
-        this.usdaClient = restClientBuilder.baseUrl(baseUrl).build();
-        this.apiKey = apiKey;
+    @Autowired
+    public FoodSearchService(CatalogFoodSource catalog, OpenFoodFactsSource openFoodFacts, UsdaFoodSource usda) {
+        this(List.of(catalog, openFoodFacts, usda), Duration.ofSeconds(4));
     }
 
-    public List<FoodSearchResult> search(String query) {
-        String key = query.trim().toLowerCase();
-        CacheEntry cached = cache.get(key);
-        if (cached != null && cached.isFresh()) {
-            return cached.results();
-        }
-
-        UsdaSearchResponse response;
-        try {
-            response = usdaClient.get()
-                    .uri(uriBuilder -> uriBuilder.path("/foods/search")
-                            .queryParam("query", key)
-                            .queryParam("pageSize", MAX_RESULTS)
-                            .queryParam("api_key", apiKey)
-                            .build())
-                    .retrieve()
-                    .body(UsdaSearchResponse.class);
-        } catch (RestClientException ex) {
-            throw new ExternalServiceException(
-                    "Food search is temporarily unavailable. You can still enter the details by hand.", ex);
-        }
-
-        List<FoodSearchResult> results = response == null || response.foods() == null
-                ? List.of()
-                : response.foods().stream().map(this::toResult).toList();
-
-        cacheResults(key, results);
-        return results;
+    FoodSearchService(List<FoodSource> sources, Duration externalBudget) {
+        this.sources = List.copyOf(sources);
+        this.externalBudget = externalBudget;
     }
 
-    private FoodSearchResult toResult(UsdaSearchResponse.UsdaFood food) {
-        Map<String, BigDecimal> macros = new HashMap<>();
-        BigDecimal kcal = null;
-        if (food.foodNutrients() != null) {
-            for (UsdaSearchResponse.UsdaNutrient nutrient : food.foodNutrients()) {
-                if (nutrient.value() == null || nutrient.nutrientName() == null) continue;
-                if (isKcalEnergy(nutrient)) {
-                    // Prefer the plain "Energy" row over the Atwater-factor variants.
-                    if (kcal == null || nutrient.nutrientName().equals("Energy")) kcal = nutrient.value();
-                    continue;
+    public List<FoodSearchResult> search(UUID userId, String rawQuery) {
+        return search(userId, rawQuery, false);
+    }
+
+    /**
+     * @param localOnly skip external sources: answers in milliseconds, so the app
+     *                  can show the user's foods and Indian dishes while the full
+     *                  search is still running.
+     */
+    public List<FoodSearchResult> search(UUID userId, String rawQuery, boolean localOnly) {
+        String query = rawQuery.trim();
+        List<FoodSource> sources = localOnly
+                ? this.sources.stream().filter(s -> !s.external()).toList()
+                : this.sources;
+        Map<FoodSource, List<FoodSearchResult>> bySource = new LinkedHashMap<>();
+        int failures = 0;
+
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            Map<FoodSource, Future<List<FoodSearchResult>>> pending = new LinkedHashMap<>();
+            for (FoodSource source : sources) {
+                if (source.external()) pending.put(source, pool.submit(() -> source.search(userId, query)));
+            }
+            for (FoodSource source : sources) {
+                if (source.external()) continue;
+                try {
+                    bySource.put(source, source.search(userId, query));
+                } catch (RuntimeException ex) {
+                    failures++;
+                    log.warn("Food source {} failed: {}", source.name(), ex.toString());
                 }
-                String field = NUTRIENT_NAME_TO_FIELD.get(nutrient.nutrientName());
-                if (field != null) macros.put(field, nutrient.value());
+            }
+            long deadline = System.nanoTime() + externalBudget.toNanos();
+            for (var e : pending.entrySet()) {
+                long remaining = Math.max(0, deadline - System.nanoTime());
+                try {
+                    bySource.put(e.getKey(), e.getValue().get(remaining, TimeUnit.NANOSECONDS));
+                } catch (TimeoutException ex) {
+                    failures++;
+                    e.getValue().cancel(true);
+                    log.warn("Food source {} timed out", e.getKey().name());
+                } catch (ExecutionException ex) {
+                    failures++;
+                    log.warn("Food source {} failed: {}", e.getKey().name(), String.valueOf(ex.getCause()));
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new ExternalServiceException("Food search was interrupted.", ex);
+                }
             }
         }
 
-        String servingUnit = normalizeUnit(food.servingSizeUnit());
-        String baseUnit = "ml".equals(servingUnit) ? "ml" : "g";
-        boolean hasLabelServing = food.servingSize() != null
-                && food.servingSize().signum() > 0
-                && ("g".equals(servingUnit) || "ml".equals(servingUnit));
-
-        return new FoodSearchResult(
-                "usda:" + food.fdcId(),
-                food.description(),
-                food.brandOwner(),
-                PER_100,
-                baseUnit,
-                kcal,
-                macros.get("proteinG"),
-                macros.get("carbsG"),
-                macros.get("fatG"),
-                macros.get("fiberG"),
-                macros.get("sugarG"),
-                macros.get("sodiumMg"),
-                macros.get("caffeineMg"),
-                hasLabelServing ? food.servingSize() : null,
-                hasLabelServing ? servingUnit : null
-        );
-    }
-
-    private static boolean isKcalEnergy(UsdaSearchResponse.UsdaNutrient nutrient) {
-        return nutrient.nutrientName().startsWith("Energy")
-                && (nutrient.unitName() == null || nutrient.unitName().equalsIgnoreCase("kcal"));
-    }
-
-    private String normalizeUnit(String usdaUnit) {
-        if (usdaUnit == null) return "g";
-        String lower = usdaUnit.trim().toLowerCase();
-        String aliased = USDA_UNIT_ALIASES.getOrDefault(lower, lower);
-        return KNOWN_UNITS.contains(aliased) ? aliased : "g";
-    }
-
-    private void cacheResults(String key, List<FoodSearchResult> results) {
-        if (cache.size() >= CACHE_MAX_ENTRIES && !cache.containsKey(key)) {
-            cache.entrySet().stream()
-                    .min((a, b) -> Long.compare(a.getValue().cachedAtMillis(), b.getValue().cachedAtMillis()))
-                    .map(Map.Entry::getKey)
-                    .ifPresent(cache::remove);
+        if (failures == sources.size()) {
+            throw new ExternalServiceException(
+                    "Food search is temporarily unavailable. You can still enter the details by hand.", null);
         }
-        cache.put(key, new CacheEntry(results, System.currentTimeMillis()));
-    }
 
-    private record CacheEntry(List<FoodSearchResult> results, long cachedAtMillis) {
-        boolean isFresh() {
-            return System.currentTimeMillis() - cachedAtMillis < CACHE_TTL_MILLIS;
+        // Keep source priority order; drop the same product reported twice.
+        Map<String, FoodSearchResult> merged = new LinkedHashMap<>();
+        for (FoodSource source : sources) {
+            for (FoodSearchResult r : bySource.getOrDefault(source, List.of())) {
+                merged.putIfAbsent(r.dedupeKey(), r);
+            }
         }
+        List<FoodSearchResult> out = new ArrayList<>(merged.values());
+        return out.size() > MAX_RESULTS ? out.subList(0, MAX_RESULTS) : out;
     }
 }

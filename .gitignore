@@ -32,3 +32,6 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Third-party datasets (e.g. INDB.xlsx) are loaded locally, never committed.
+/data/

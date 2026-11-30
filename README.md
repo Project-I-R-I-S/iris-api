@@ -35,7 +35,9 @@ Features marked as skeletons (README only) follow the same pattern as
 
 ## Running locally
 
-**Prerequisites**: JDK 21, Docker (for local Postgres), a Google OAuth client ID.
+**Prerequisites**: JDK 21, PostgreSQL 16 (a native install or Docker), a Google OAuth client ID.
+
+Point `.env` at the local database for development, so local runs never write to the hosted one.
 
 ```bash
 # 1. Start Postgres locally
@@ -65,6 +67,8 @@ App boots on `http://localhost:8080`. Swagger UI at
 | Auth        | `/api/v1/auth/*`                   |
 | Users       | `/api/v1/users/me`                 |
 | Nutrition   | `/api/v1/nutrition/entries`        |
+| Food search | `/api/v1/nutrition/food-search`    |
+| My foods    | `/api/v1/nutrition/foods`          |
 | Hydration   | `/api/v1/hydration/entries`        |
 | Weight      | `/api/v1/weight/entries`           |
 | Sleep       | `/api/v1/sleep/entries`            |
@@ -73,6 +77,39 @@ App boots on `http://localhost:8080`. Swagger UI at
 
 Every endpoint except `/api/v1/auth/**` and `/actuator/health` requires a
 `Authorization: Bearer <access-token>` header.
+
+## Food data (hybrid search)
+
+`GET /api/v1/nutrition/food-search?query=...` merges several sources, in this order:
+
+| Source | What it covers | How it's reached |
+| ------ | -------------- | ---------------- |
+| **My foods** (`custom`) | The user's own foods and recipes (recipe nutrition = sum of ingredients / servings) | `foods` table, private per user |
+| **Indian Nutrient Databank** (`indb`) | About 1,000 cooked Indian dishes, per 100 g plus a household serving (katori, bowl, chapati...) | `foods` table, imported locally |
+| **Open Food Facts** (`off`) | Packaged products, filtered to India by default (`OFF_COUNTRY`) | Live API, ODbL; credited in the app |
+| **USDA FoodData Central** (`usda`) | Generic foods | Live API (`USDA_API_KEY`; `DEMO_KEY` is heavily rate-limited) |
+
+External sources run in parallel under a 4 s budget; a failing or slow source
+only loses its own results. `scope=local` skips them and answers in
+milliseconds, so the app shows local results first. Names are normalised for
+common romanisation variants (daal/dal, paneer/panir, chawal/chaval), words can
+appear in any order, and a small synonym list maps everyday names (plain rice,
+roti, dahi, okra...) onto how datasets name them.
+
+### Importing the Indian Nutrient Databank
+
+The INDB repository (github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-)
+has **no licence file**, and its data derives from ICMR-NIN tables. So the
+spreadsheet is **not committed** here (`/data/` is gitignored): download
+`INDB.xlsx` yourself, put it at `data/INDB.xlsx`, and run:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--iris.import.indb-file=data/INDB.xlsx
+```
+
+The import is idempotent (upsert by food code) and the app keeps running
+afterwards. Get written permission from the INDB authors / ICMR-NIN before
+importing into a public deployment.
 
 ## Adding a new feature
 

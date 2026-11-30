@@ -47,6 +47,13 @@ iris:
     usda:
       api-key: ${USDA_API_KEY:DEMO_KEY}
       base-url: https://api.nal.usda.gov/fdc/v1
+    # Not "off": YAML 1.1 reads a bare off as the boolean false.
+    open-food-facts:
+      base-url: https://world.openfoodfacts.org
+      # Restrict packaged-product search to one country tag; blank searches all.
+      country: ${OFF_COUNTRY:india}
+      # Open Food Facts asks every client to identify itself (app + contact).
+      user-agent: "IRIS/0.1 (+https://github.com/Project-I-R-I-S)"
 
 springdoc:
   api-docs:

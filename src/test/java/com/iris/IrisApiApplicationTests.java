@@ -12,11 +12,16 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        // Keep the suite offline and fast: external food sources fail immediately.
+        "iris.nutrition.usda.base-url=http://127.0.0.1:9",
+        "iris.nutrition.open-food-facts.base-url=http://127.0.0.1:9"
+})
 @AutoConfigureMockMvc
 class IrisApiApplicationTests {
 
@@ -103,5 +108,48 @@ class IrisApiApplicationTests {
                         .contentType("application/json")
                         .content(objectMapper.writeValueAsString(new RefreshRequest(rotatedRefreshToken))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private String signupToken(String prefix) throws Exception {
+        String body = mockMvc.perform(post("/api/v1/auth/signup")
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(new SignupRequest(
+                                prefix + "-" + UUID.randomUUID() + "@example.com", "correct-horse-battery-staple", "T"))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body).get("accessToken").asText();
+    }
+
+    @Test
+    void customFoodsAreSearchableFuzzilyAndPrivate_againstRealDatabase() throws Exception {
+        String owner = signupToken("e2e-food");
+        String other = signupToken("e2e-food-other");
+        String recipe = """
+                {"name": "Rajma chawal (home)", "servings": 2, "servingLabel": "plate",
+                 "ingredients": [
+                   {"name": "Rajma", "amount": 100, "basisAmount": 100, "unit": "g", "calories": 333, "proteinG": 22.5},
+                   {"name": "Rice", "amount": 150, "basisAmount": 100, "unit": "g", "calories": 130}
+                 ]}""";
+
+        mockMvc.perform(post("/api/v1/nutrition/foods").header("Authorization", "Bearer " + owner)
+                        .contentType("application/json").content(recipe))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.calories").value(264.0)); // (333 + 195) / 2
+
+        // Substring and misspelling both find it; external sources are down but search still works.
+        for (String q : new String[] {"rajma", "raajma chaaval", "rajmah chawal", "chawal rajma"}) {
+            mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", q)
+                            .header("Authorization", "Bearer " + owner))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].name").value("Rajma chawal (home)"))
+                    .andExpect(jsonPath("$[0].source").value("custom"))
+                    .andExpect(jsonPath("$[0].portions[0].label").value("1 plate"));
+        }
+
+        // Another user never sees it.
+        mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", "rajma chawal (home)")
+                        .header("Authorization", "Bearer " + other))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.source == 'custom')]").isEmpty());
     }
 }
