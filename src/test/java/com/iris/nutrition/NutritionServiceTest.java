@@ -140,12 +140,12 @@ class NutritionServiceTest {
     @Test
     void listForDay_queriesTheHalfOpenDayRangeInTheGivenZone() {
         LocalDate date = LocalDate.of(2026, 8, 25);
-        when(nutritionRepository.findByUserIdAndConsumedAtBetweenOrderByConsumedAtDesc(any(), any(), any()))
+        when(nutritionRepository.findForUserInRange(any(), any(), any()))
                 .thenReturn(List.of());
 
         nutritionService.listForDay(userId, date, ZoneOffset.UTC);
 
-        verify(nutritionRepository).findByUserIdAndConsumedAtBetweenOrderByConsumedAtDesc(
+        verify(nutritionRepository).findForUserInRange(
                 eq(userId),
                 eq(Instant.parse("2026-08-25T00:00:00Z")),
                 eq(Instant.parse("2026-08-26T00:00:00Z")));

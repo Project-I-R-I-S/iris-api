@@ -58,7 +58,7 @@ public class HydrationService {
     public List<WaterEntryResponse> listForDay(UUID userId, LocalDate date, ZoneId zone) {
         DayRange range = DayRange.of(date, zone);
         return hydrationRepository
-                .findByUserIdAndConsumedAtBetweenOrderByConsumedAtDesc(userId, range.from(), range.to())
+                .findForUserInRange(userId, range.from(), range.to())
                 .stream().map(WaterEntryResponse::from).toList();
     }
 

@@ -116,13 +116,13 @@ class WeightServiceTest {
 
     @Test
     void listInRange_queriesTheHalfOpenRangeCoveringFromThroughTo() {
-        when(weightRepository.findByUserIdAndRecordedAtBetweenOrderByRecordedAtDesc(any(), any(), any()))
+        when(weightRepository.findForUserInRange(any(), any(), any()))
                 .thenReturn(List.of());
         when(userService.getById(userId)).thenReturn(userWithHeight(180.0));
 
         weightService.listInRange(userId, LocalDate.of(2026, 8, 20), LocalDate.of(2026, 8, 25), ZoneOffset.UTC);
 
-        verify(weightRepository).findByUserIdAndRecordedAtBetweenOrderByRecordedAtDesc(
+        verify(weightRepository).findForUserInRange(
                 userId,
                 Instant.parse("2026-08-20T00:00:00Z"),
                 Instant.parse("2026-08-26T00:00:00Z"));

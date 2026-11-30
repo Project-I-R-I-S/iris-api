@@ -77,11 +77,13 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         return Bucket.builder().addLimit(limit).build();
     }
 
+    /**
+     * Keyed on the remote address only. Reading X-Forwarded-For here would let any
+     * client pick its own bucket by sending a fake header. Behind a proxy (Railway),
+     * {@code server.forward-headers-strategy=native} makes Tomcat resolve the real
+     * client IP from trusted internal proxies before this filter runs.
+     */
     private String clientKey(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
-        }
         return request.getRemoteAddr();
     }
 

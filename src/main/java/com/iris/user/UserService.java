@@ -1,5 +1,6 @@
 package com.iris.user;
 
+import com.iris.common.util.Timezones;
 import com.iris.common.exception.ResourceNotFoundException;
 import com.iris.user.dto.UpdateUserRequest;
 import com.iris.user.dto.UserResponse;
@@ -33,7 +34,7 @@ public class UserService {
         if (req.heightCm() != null)             u.setHeightCm(req.heightCm());
         if (req.dayStartTime() != null)         u.setDayStartTime(req.dayStartTime());
         if (req.dayEndTime() != null)           u.setDayEndTime(req.dayEndTime());
-        if (req.timezone() != null)             u.setTimezone(req.timezone());
+        if (req.timezone() != null)             u.setTimezone(Timezones.requireValid(req.timezone()));
         if (req.dailyWaterGoalMl() != null)     u.setDailyWaterGoalMl(req.dailyWaterGoalMl());
         if (req.dailyCalorieGoal() != null)     u.setDailyCalorieGoal(req.dailyCalorieGoal());
         if (req.dailyCaffeineLimitMg() != null) u.setDailyCaffeineLimitMg(req.dailyCaffeineLimitMg());

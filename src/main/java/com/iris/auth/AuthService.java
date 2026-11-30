@@ -1,5 +1,6 @@
 package com.iris.auth;
 
+import com.iris.common.util.Timezones;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.iris.auth.dto.*;
 import com.iris.common.exception.AuthException;
@@ -51,7 +52,7 @@ public class AuthService {
             throw new AuthException(HttpStatus.CONFLICT, "Email already registered");
         }
 
-        User user = defaultProfileBuilder(email, req.displayName())
+        User user = defaultProfileBuilder(email, req.displayName(), req.timezone())
                 .passwordHash(passwordEncoder.encode(req.password()))
                 .emailVerified(false)
                 .build();
@@ -80,7 +81,10 @@ public class AuthService {
         GoogleIdToken.Payload payload = googleTokenVerifier.verify(req.idToken());
 
         String googleSub = payload.getSubject();
-        String email = ((String) payload.getEmail()).toLowerCase();
+        if (payload.getEmail() == null) {
+            throw new AuthException(HttpStatus.UNAUTHORIZED, "Google account has no email address");
+        }
+        String email = payload.getEmail().toLowerCase();
         String name = (String) payload.get("name");
         Boolean emailVerified = payload.getEmailVerified();
 
@@ -97,7 +101,7 @@ public class AuthService {
             }
         }
 
-        User user = existing.orElseGet(() -> defaultProfileBuilder(email, name).build());
+        User user = existing.orElseGet(() -> defaultProfileBuilder(email, name, req.timezone()).build());
 
         // Link Google account if not already linked, and mark verified.
         if (user.getGoogleSubject() == null) {
@@ -152,13 +156,13 @@ public class AuthService {
                 .ifPresent(rt -> rt.setRevokedAt(Instant.now()));
     }
 
-    private User.UserBuilder defaultProfileBuilder(String email, String displayName) {
+    private User.UserBuilder defaultProfileBuilder(String email, String displayName, String timezone) {
         return User.builder()
                 .email(email)
                 .displayName(displayName)
                 .dayStartTime(LocalTime.of(7, 0))
                 .dayEndTime(LocalTime.of(23, 0))
-                .timezone("Asia/Kolkata")
+                .timezone(Timezones.orDefault(timezone))
                 .dailyWaterGoalMl(2500)
                 .dailyCaffeineLimitMg(400);
     }

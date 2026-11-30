@@ -81,7 +81,7 @@ public class NutritionService {
     public List<FoodEntryResponse> listForDay(UUID userId, LocalDate date, ZoneId zone) {
         DayRange range = DayRange.of(date, zone);
         return nutritionRepository
-                .findByUserIdAndConsumedAtBetweenOrderByConsumedAtDesc(userId, range.from(), range.to())
+                .findForUserInRange(userId, range.from(), range.to())
                 .stream().map(FoodEntryResponse::from).toList();
     }
 

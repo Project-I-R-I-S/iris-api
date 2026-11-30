@@ -81,12 +81,12 @@ class HydrationServiceTest {
 
     @Test
     void listForDay_queriesTheHalfOpenDayRangeInTheGivenZone() {
-        when(hydrationRepository.findByUserIdAndConsumedAtBetweenOrderByConsumedAtDesc(any(), any(), any()))
+        when(hydrationRepository.findForUserInRange(any(), any(), any()))
                 .thenReturn(List.of());
 
         hydrationService.listForDay(userId, LocalDate.of(2026, 8, 25), ZoneOffset.UTC);
 
-        verify(hydrationRepository).findByUserIdAndConsumedAtBetweenOrderByConsumedAtDesc(
+        verify(hydrationRepository).findForUserInRange(
                 eq(userId),
                 eq(Instant.parse("2026-08-25T00:00:00Z")),
                 eq(Instant.parse("2026-08-26T00:00:00Z")));
