@@ -1,16 +1,18 @@
 # sleep
 
-Sleep logging (manual for v1; HealthKit/Health Connect sync later). Table
+Manual sleep logging (HealthKit / Health Connect sync later). Table
 `sleep_entries` is in `V1__init_schema.sql`.
 
-Mirror the `nutrition` package structure:
+Endpoints under `/api/v1/sleep/entries`:
 
-- `model/SleepEntry.java`
-- `SleepRepository.java`
-- `dto/SleepEntryRequest.java` — `{ sleptAt, wokeAt, quality (1-5), notes }`
-- `dto/SleepEntryResponse.java` — include derived duration in minutes
-- `SleepService.java`
-- `SleepController.java` — `/api/v1/sleep/entries` + `/latest`
+- `POST` / `PUT /{id}` / `DELETE /{id}`: body `{ sleptAt, wokeAt, quality (1-5, optional), notes }`
+- `GET ?from=YYYY-MM-DD&to=YYYY-MM-DD&timezone=...`: sessions whose **wake-up**
+  time falls in the range. A night belongs to the day you wake up.
+- `GET /latest`: most recent session, or 204 when none.
 
-**Reminder integration**: the sleep bedtime reminder is scheduled based on
-`user.dayEndTime` — that lives in the `notification` feature, not here.
+Rules enforced in `SleepService`: wake after bed, at most 24 h per session,
+wake time not in the future (5 min clock-skew allowance). Responses include
+the derived `durationMinutes`.
+
+**Reminder integration**: the bedtime reminder is scheduled from
+`user.dayEndTime` and lives in the `notification` feature, not here.

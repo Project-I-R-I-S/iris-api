@@ -13,8 +13,14 @@ import java.util.UUID;
 @Repository
 public interface HydrationRepository extends UserScopedRepository<WaterEntry, UUID> {
 
-    List<WaterEntry> findByUserIdAndConsumedAtBetweenOrderByConsumedAtDesc(
-            UUID userId, Instant from, Instant to);
+    /** Entries in the half-open range [from, to), newest first. */
+    @Query("""
+            select w from WaterEntry w
+            where w.userId = :userId and w.consumedAt >= :from and w.consumedAt < :to
+            order by w.consumedAt desc
+            """)
+    List<WaterEntry> findForUserInRange(
+            @Param("userId") UUID userId, @Param("from") Instant from, @Param("to") Instant to);
 
     @Query("""
             select coalesce(sum(w.amountMl), 0) from WaterEntry w

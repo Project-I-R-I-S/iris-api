@@ -14,8 +14,14 @@ import java.util.UUID;
 @Repository
 public interface NutritionRepository extends UserScopedRepository<FoodEntry, UUID> {
 
-    List<FoodEntry> findByUserIdAndConsumedAtBetweenOrderByConsumedAtDesc(
-            UUID userId, Instant from, Instant to);
+    /** Entries in the half-open range [from, to), newest first. */
+    @Query("""
+            select f from FoodEntry f
+            where f.userId = :userId and f.consumedAt >= :from and f.consumedAt < :to
+            order by f.consumedAt desc
+            """)
+    List<FoodEntry> findForUserInRange(
+            @Param("userId") UUID userId, @Param("from") Instant from, @Param("to") Instant to);
 
     @Query("""
             select coalesce(sum(f.fluidMl), 0) from FoodEntry f

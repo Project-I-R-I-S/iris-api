@@ -61,7 +61,7 @@ public class WeightService {
         var fromInstant = DayRange.of(from, zone).from();
         var toInstant = DayRange.of(to, zone).to();
         return weightRepository
-                .findByUserIdAndRecordedAtBetweenOrderByRecordedAtDesc(userId, fromInstant, toInstant)
+                .findForUserInRange(userId, fromInstant, toInstant)
                 .stream().map(e -> toResponse(e, heightCm)).toList();
     }
 

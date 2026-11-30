@@ -95,6 +95,62 @@ class FoodSearchServiceTest {
     }
 
     @Test
+    void search_brandedFoodsStayPer100gAndExposeLabelServingAsSuggestion() {
+        // USDA's search endpoint reports Branded nutrients per 100 g even when the
+        // label serving is 28 g; treating them as per-serving over-counted by ~3.5x.
+        expectSearchRequest("granola", """
+                {"foods": [{
+                  "fdcId": 1, "description": "Granola", "brandOwner": "Acme",
+                  "servingSize": 28, "servingSizeUnit": "GRM",
+                  "foodNutrients": [
+                    {"nutrientName": "Energy", "unitName": "kJ", "value": 1970.0},
+                    {"nutrientName": "Energy", "unitName": "KCAL", "value": 471.0},
+                    {"nutrientName": "Protein", "unitName": "G", "value": 10.7}
+                  ]
+                }]}
+                """);
+
+        FoodSearchResult result = foodSearchService.search("granola").get(0);
+
+        assertThat(result.baseServingSize()).isEqualByComparingTo("100");
+        assertThat(result.baseServingUnit()).isEqualTo("g");
+        assertThat(result.calories()).isEqualByComparingTo("471.0");
+        assertThat(result.suggestedServingSize()).isEqualByComparingTo("28");
+        assertThat(result.suggestedServingUnit()).isEqualTo("g");
+    }
+
+    @Test
+    void search_mapsUsdaMillilitreCodeAndIgnoresKilojoules() {
+        expectSearchRequest("cola", """
+                {"foods": [{
+                  "fdcId": 2, "description": "Cola", "brandOwner": "Fizz",
+                  "servingSize": 355, "servingSizeUnit": "MLT",
+                  "foodNutrients": [
+                    {"nutrientName": "Energy", "unitName": "kJ", "value": 176.0},
+                    {"nutrientName": "Caffeine", "unitName": "MG", "value": 9.0}
+                  ]
+                }]}
+                """);
+
+        FoodSearchResult result = foodSearchService.search("cola").get(0);
+
+        assertThat(result.baseServingUnit()).isEqualTo("ml");
+        assertThat(result.suggestedServingUnit()).isEqualTo("ml");
+        assertThat(result.calories()).isNull();
+        assertThat(result.caffeineMg()).isEqualByComparingTo("9.0");
+    }
+
+    @Test
+    void search_wrapsUsdaFailuresAsExternalServiceException() {
+        server.expect(method(GET)).andRespond(
+                org.springframework.test.web.client.response.MockRestResponseCreators.withStatus(
+                        org.springframework.http.HttpStatus.TOO_MANY_REQUESTS));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> foodSearchService.search("rice"))
+                .isInstanceOf(com.iris.common.exception.ExternalServiceException.class);
+    }
+
+    @Test
     void search_returnsEmptyListWhenUsdaHasNoMatches() {
         expectSearchRequest("asdfghjkl", "{\"foods\": []}");
 

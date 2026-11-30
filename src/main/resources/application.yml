@@ -30,6 +30,9 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Resolve the real client IP from X-Forwarded-For only when it comes from a
+  # trusted internal proxy (Railway's edge). Used by RateLimitingFilter.
+  forward-headers-strategy: native
 
 iris:
   jwt:
