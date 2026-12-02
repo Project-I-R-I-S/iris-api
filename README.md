@@ -85,6 +85,8 @@ Every endpoint except `/api/v1/auth/**` and `/actuator/health` requires a
 | Source | What it covers | How it's reached |
 | ------ | -------------- | ---------------- |
 | **My foods** (`custom`) | The user's own foods and recipes (recipe nutrition = sum of ingredients / servings) | `foods` table, private per user |
+| **Dishes** (`dish`) | About 20 everyday dishes (omelette, dal tadka, chai, soya curry...) whose ingredients the user can adjust: eggs, oil, milk... | Bundled, built from core foods |
+| **Core foods** (`core`) | About 90 plain ingredients and staples (white / brown rice, eggs, dals, soya chunks, oils, milk, fruit...) with household portions | Bundled, USDA SR Legacy (public domain) |
 | **Indian Nutrient Databank** (`indb`) | About 1,000 cooked Indian dishes, per 100 g plus a household serving (katori, bowl, chapati...) | `foods` table, imported locally |
 | **Open Food Facts** (`off`) | Packaged products, filtered to India by default (`OFF_COUNTRY`) | Live API, ODbL; credited in the app |
 | **USDA FoodData Central** (`usda`) | Generic foods | Live API (`USDA_API_KEY`; `DEMO_KEY` is heavily rate-limited) |
@@ -95,6 +97,25 @@ milliseconds, so the app shows local results first. Names are normalised for
 common romanisation variants (daal/dal, paneer/panir, chawal/chaval), words can
 appear in any order, and a small synonym list maps everyday names (plain rice,
 roti, dahi, okra...) onto how datasets name them.
+
+Local results rank your own foods first, then dishes and core foods, then the
+Indian Nutrient Databank, whose recipe-derived values are less reliable for
+simple foods (e.g. its boiled egg is about a third of the real energy).
+
+### Core foods and dishes
+
+`src/main/resources/catalog/core-foods.json` is generated from USDA FoodData
+Central SR Legacy by `tools/build_core_foods.py` (the curated list and the
+household portions live in that script). `dishes.json` is hand-written: each
+dish lists core-food ingredients with a default amount and the unit they are
+adjusted in. `CoreCatalogSeeder` syncs both into the `foods` table on every
+startup (`iris.catalog.seed=false` turns it off), so editing the files and
+restarting is all a change needs. To regenerate core foods:
+
+```bash
+# download and unzip https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip
+python tools/build_core_foods.py path/to/FoodData_Central_sr_legacy_food_csv_2018-04
+```
 
 ### Importing the Indian Nutrient Databank
 

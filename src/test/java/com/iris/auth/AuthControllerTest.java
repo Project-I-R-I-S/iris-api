@@ -36,7 +36,7 @@ class AuthControllerTest {
 
     private UserResponse sampleUser() {
         return new UserResponse(UUID.randomUUID(), "user@example.com", "User", null, null, null,
-                null, null, "Asia/Kolkata", 2500, null, 400, false);
+                null, null, "Asia/Kolkata", 2500, null, 400, 30, false);
     }
 
     @Test

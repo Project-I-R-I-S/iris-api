@@ -8,6 +8,7 @@ import com.iris.nutrition.catalog.dto.CustomFoodRequest;
 import com.iris.nutrition.catalog.dto.CustomFoodResponse;
 import com.iris.nutrition.catalog.dto.RecipeIngredient;
 import com.iris.nutrition.catalog.model.Food;
+import com.iris.nutrition.dto.DishIngredient;
 import com.iris.nutrition.dto.FoodPortion;
 import com.iris.nutrition.dto.FoodSearchResult;
 import org.springframework.stereotype.Service;
@@ -49,8 +50,15 @@ public class FoodCatalogService {
         return foodRepository.search(userId, q, like, limit).stream().map(FoodCatalogService::toSearchResult).toList();
     }
 
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     static FoodSearchResult toSearchResult(Food f) {
         List<FoodPortion> portions = new ArrayList<>();
+        if (f.getPortionsJson() != null) {
+            for (StoredPortion p : read(f.getPortionsJson(), new TypeReference<List<StoredPortion>>() { }, List.of())) {
+                portions.add(new FoodPortion(portionLabel(p.label(), p.grams(), f.getBasisUnit()), p.grams()));
+            }
+        }
         if (f.getServingLabel() != null && f.getServingAmount() != null) {
             portions.add(new FoodPortion(portionLabel(f.getServingLabel(), f.getServingAmount(), f.getBasisUnit()),
                     f.getServingAmount()));
@@ -63,6 +71,9 @@ public class FoodCatalogService {
         }
         FoodPortion first = portions.get(0);
         boolean custom = Food.SOURCE_CUSTOM.equals(f.getSource());
+        List<DishIngredient> ingredients = Food.SOURCE_DISH.equals(f.getSource()) && f.getRecipeJson() != null
+                ? read(f.getRecipeJson(), new TypeReference<List<DishIngredient>>() { }, null)
+                : null;
         return new FoodSearchResult(
                 custom ? "custom:" + f.getId() : f.getSource() + ":" + f.getSourceCode(),
                 f.getName(),
@@ -73,13 +84,26 @@ public class FoodCatalogService {
                 f.getFiberG(), f.getSugarG(), f.getSodiumMg(), f.getCaffeineMg(),
                 first.amount(), f.getBasisUnit(),
                 f.getSource(),
-                portions);
+                portions,
+                ingredients);
+    }
+
+    /** A household portion as stored in {@code portions_json}. */
+    record StoredPortion(String label, BigDecimal grams) { }
+
+    private static <T> T read(String json, TypeReference<T> type, T fallback) {
+        try {
+            return JSON.readValue(json, type);
+        } catch (JsonProcessingException e) {
+            return fallback;
+        }
     }
 
     private static String portionLabel(String label, BigDecimal amount, String unit) {
         boolean massBased = "g".equals(unit) || "ml".equals(unit);
         String base = label.matches("^\\d.*") ? label : "1 " + label;
-        return massBased ? base + " (" + amount.setScale(0, RoundingMode.HALF_UP).toPlainString() + " " + unit + ")" : base;
+        if (!massBased || base.contains("(")) return base;
+        return base + " (" + amount.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + " " + unit + ")";
     }
 
     // ------------------------------------------------------------------ custom foods

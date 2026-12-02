@@ -151,5 +151,35 @@ class IrisApiApplicationTests {
                         .header("Authorization", "Bearer " + other))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.source == 'custom')]").isEmpty());
+
+        assertBundledDishesAndBasicsRankFirst(other);
+    }
+
+    /** Runs inside a test that already signed up (signups are rate limited per client). */
+    private void assertBundledDishesAndBasicsRankFirst(String token) throws Exception {
+        // An omelette is an adjustable dish: its eggs and oil come back as ingredients.
+        mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", "omelette").param("scope", "local")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].source").value("dish"))
+                .andExpect(jsonPath("$[0].name").value("Omelette"))
+                .andExpect(jsonPath("$[0].ingredients[0].code").value("egg-whole"))
+                .andExpect(jsonPath("$[0].ingredients[0].unit").value("egg"))
+                .andExpect(jsonPath("$[0].ingredients[0].unitGrams").value(50));
+
+        // Plain staples resolve to the USDA basics, with household portions.
+        mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", "brown rice").param("scope", "local")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Rice, brown, boiled"))
+                .andExpect(jsonPath("$[0].portions[0].label").value("1 katori (150 g)"));
+        mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", "rice").param("scope", "local")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].source").value("core"));
+        mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", "soya chunks").param("scope", "local")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'Soya chunks, dry')]").isNotEmpty());
     }
 }

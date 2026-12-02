@@ -90,7 +90,7 @@ class HydrationControllerTest {
     void listForDay_defaultsToKolkataTimezoneWhenNotSpecified() throws Exception {
         when(userService.getById(userId)).thenReturn(new UserResponse(
                 userId, "user@example.com", "User", null, null, null,
-                null, null, "Asia/Kolkata", 2500, null, 400, true));
+                null, null, "Asia/Kolkata", 2500, null, 400, 30, true));
         when(hydrationService.listForDay(eq(userId), eq(LocalDate.of(2026, 8, 25)), eq(ZoneId.of("Asia/Kolkata"))))
                 .thenReturn(List.of());
 

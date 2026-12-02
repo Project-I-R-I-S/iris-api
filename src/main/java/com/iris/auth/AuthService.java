@@ -164,7 +164,8 @@ public class AuthService {
                 .dayEndTime(LocalTime.of(23, 0))
                 .timezone(Timezones.orDefault(timezone))
                 .dailyWaterGoalMl(2500)
-                .dailyCaffeineLimitMg(400);
+                .dailyCaffeineLimitMg(400)
+                .dailyFiberGoalG(30);
     }
 
     private AuthResponse buildAuthResponse(User user) {

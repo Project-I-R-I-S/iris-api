@@ -45,7 +45,7 @@ class HydrationServiceTest {
 
     private UserResponse userWithGoal(Integer goalMl) {
         return new UserResponse(userId, "u@example.com", "User", null, null, null,
-                null, null, "UTC", goalMl, null, 400, true);
+                null, null, "UTC", goalMl, null, 400, 30, true);
     }
 
     @Test

@@ -69,7 +69,7 @@ class UserServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
         UpdateUserRequest req = new UpdateUserRequest(
-                "New Name", null, null, null, null, null, null, null, null, null);
+                "New Name", null, null, null, null, null, null, null, null, null, null);
 
         UserResponse response = userService.update(userId, req);
 
@@ -87,7 +87,7 @@ class UserServiceTest {
 
         UpdateUserRequest req = new UpdateUserRequest(
                 "New Name", LocalDate.of(1995, 1, 1), "female", 168.0,
-                LocalTime.of(6, 30), LocalTime.of(22, 0), "UTC", 3000, 2200, 300);
+                LocalTime.of(6, 30), LocalTime.of(22, 0), "UTC", 3000, 2200, 300, null);
 
         UserResponse response = userService.update(userId, req);
 
@@ -107,7 +107,7 @@ class UserServiceTest {
     void update_throwsNotFoundForUnknownUser() {
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
         UpdateUserRequest req = new UpdateUserRequest(
-                "New Name", null, null, null, null, null, null, null, null, null);
+                "New Name", null, null, null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> userService.update(userId, req))
                 .isInstanceOf(ResourceNotFoundException.class);

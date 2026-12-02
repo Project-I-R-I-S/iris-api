@@ -13,8 +13,13 @@ import java.util.List;
  * user's recipe). {@code portions} lists named amounts in that same unit, so the
  * client can offer "1 katori" or "1 bar" and scale linearly.
  *
- * <p>{@code source} is one of {@code custom}, {@code indb}, {@code off} (Open Food
- * Facts) or {@code usda}; {@code sourceId} is prefixed with it ("usda:173944").
+ * <p>{@code source} is one of {@code custom}, {@code dish}, {@code core} (bundled
+ * USDA ingredients), {@code indb}, {@code off} (Open Food Facts) or {@code usda};
+ * {@code sourceId} is prefixed with it ("usda:173944").
+ *
+ * <p>{@code ingredients} is set for dishes only (base unit: 1 serving): the
+ * adjustable ingredients whose sum gives the nutrient values, so the client can
+ * change e.g. the number of eggs in an omelette. Null otherwise.
  * {@code suggestedServingSize}/{@code Unit} are kept for older clients and mirror
  * the first portion.
  */
@@ -35,7 +40,8 @@ public record FoodSearchResult(
         BigDecimal suggestedServingSize,
         String suggestedServingUnit,
         String source,
-        List<FoodPortion> portions
+        List<FoodPortion> portions,
+        List<DishIngredient> ingredients
 ) {
     /** Lower-cased name + brand, used to drop the same product reported by two sources. */
     public String dedupeKey() {

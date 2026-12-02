@@ -122,7 +122,8 @@ public class OpenFoodFactsSource implements FoodSource {
                 serving != null && serving.signum() > 0 ? serving : null,
                 serving != null && serving.signum() > 0 ? unit : null,
                 name(),
-                portions
+                portions,
+                null
         );
     }
 
