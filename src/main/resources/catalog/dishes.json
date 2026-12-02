@@ -1,0 +1,238 @@
+{
+ "about": "Everyday dishes built from core foods (core-foods.json). Each ingredient is a core food code, a default quantity and the unit it is adjusted in: a portion of that food ('egg', 'tsp', 'slice'...) or 'g'. Nutrition per serving is the sum of the ingredients, computed at startup. Quantities are raw, as cooked at home for one serving.",
+ "dishes": [
+  {
+   "code": "omelette",
+   "name": "Omelette",
+   "aliases": ["egg omelette", "omlet", "masala omelette", "anda omelette"],
+   "serving": "omelette",
+   "ingredients": [
+    {"food": "egg-whole", "qty": 2, "unit": "egg"},
+    {"food": "oil-sunflower", "qty": 1, "unit": "tsp"},
+    {"food": "onion", "qty": 20, "unit": "g"},
+    {"food": "tomato", "qty": 20, "unit": "g"},
+    {"food": "cheese-cheddar", "qty": 0, "unit": "slice"}
+   ]
+  },
+  {
+   "code": "egg-bhurji",
+   "name": "Egg bhurji (scrambled eggs)",
+   "aliases": ["anda bhurji", "scrambled egg", "egg bhurji"],
+   "serving": "plate",
+   "ingredients": [
+    {"food": "egg-whole", "qty": 2, "unit": "egg"},
+    {"food": "oil-sunflower", "qty": 2, "unit": "tsp"},
+    {"food": "onion", "qty": 40, "unit": "g"},
+    {"food": "tomato", "qty": 30, "unit": "g"}
+   ]
+  },
+  {
+   "code": "masala-chai",
+   "name": "Chai (tea with milk and sugar)",
+   "aliases": ["tea", "masala chai", "milk tea", "chai"],
+   "serving": "cup",
+   "ingredients": [
+    {"food": "tea-black", "qty": 100, "unit": "g"},
+    {"food": "milk-whole", "qty": 50, "unit": "g"},
+    {"food": "sugar", "qty": 2, "unit": "tsp"}
+   ]
+  },
+  {
+   "code": "milk-coffee",
+   "name": "Coffee with milk",
+   "aliases": ["coffee", "filter coffee", "latte", "cafe latte"],
+   "serving": "cup",
+   "ingredients": [
+    {"food": "coffee-black", "qty": 120, "unit": "g"},
+    {"food": "milk-whole", "qty": 80, "unit": "g"},
+    {"food": "sugar", "qty": 1, "unit": "tsp"}
+   ]
+  },
+  {
+   "code": "dal-tadka",
+   "name": "Dal tadka (toor dal)",
+   "aliases": ["dal", "dal fry", "arhar dal", "toor dal", "tadka dal", "yellow dal"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "toor-dal-raw", "qty": 30, "unit": "g"},
+    {"food": "ghee", "qty": 1, "unit": "tsp"},
+    {"food": "onion", "qty": 15, "unit": "g"},
+    {"food": "tomato", "qty": 20, "unit": "g"}
+   ]
+  },
+  {
+   "code": "moong-dal",
+   "name": "Moong dal",
+   "aliases": ["moong dal tadka", "yellow moong dal", "mung dal"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "moong-raw", "qty": 30, "unit": "g"},
+    {"food": "ghee", "qty": 1, "unit": "tsp"},
+    {"food": "tomato", "qty": 15, "unit": "g"}
+   ]
+  },
+  {
+   "code": "rajma-curry",
+   "name": "Rajma curry",
+   "aliases": ["rajma masala", "kidney bean curry", "rajma"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "rajma-raw", "qty": 40, "unit": "g"},
+    {"food": "oil-sunflower", "qty": 2, "unit": "tsp"},
+    {"food": "onion", "qty": 30, "unit": "g"},
+    {"food": "tomato", "qty": 40, "unit": "g"}
+   ]
+  },
+  {
+   "code": "chole",
+   "name": "Chole (chana masala)",
+   "aliases": ["chana masala", "chickpea curry", "chole masala", "chhole"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "chana-raw", "qty": 40, "unit": "g"},
+    {"food": "oil-sunflower", "qty": 2, "unit": "tsp"},
+    {"food": "onion", "qty": 30, "unit": "g"},
+    {"food": "tomato", "qty": 40, "unit": "g"}
+   ]
+  },
+  {
+   "code": "soya-chunks-curry",
+   "name": "Soya chunks curry",
+   "aliases": ["soya curry", "soya sabzi", "soya chunks masala", "meal maker curry", "nutrela curry"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "soya-chunks", "qty": 30, "unit": "g"},
+    {"food": "oil-sunflower", "qty": 2, "unit": "tsp"},
+    {"food": "onion", "qty": 30, "unit": "g"},
+    {"food": "tomato", "qty": 40, "unit": "g"}
+   ]
+  },
+  {
+   "code": "chicken-curry",
+   "name": "Chicken curry",
+   "aliases": ["chicken masala", "murgh curry", "home style chicken curry"],
+   "serving": "bowl",
+   "ingredients": [
+    {"food": "chicken-thigh-raw", "qty": 150, "unit": "g"},
+    {"food": "oil-sunflower", "qty": 1, "unit": "tbsp"},
+    {"food": "onion", "qty": 50, "unit": "g"},
+    {"food": "tomato", "qty": 50, "unit": "g"},
+    {"food": "curd", "qty": 2, "unit": "tbsp"}
+   ]
+  },
+  {
+   "code": "khichdi",
+   "name": "Khichdi (rice and moong dal)",
+   "aliases": ["khichri", "dal khichdi", "moong dal khichdi"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "rice-white-raw", "qty": 30, "unit": "g"},
+    {"food": "moong-raw", "qty": 20, "unit": "g"},
+    {"food": "ghee", "qty": 1, "unit": "tsp"}
+   ]
+  },
+  {
+   "code": "upma",
+   "name": "Upma (rava)",
+   "aliases": ["rava upma", "suji upma", "uppittu"],
+   "serving": "plate",
+   "ingredients": [
+    {"food": "semolina", "qty": 40, "unit": "g"},
+    {"food": "oil-sunflower", "qty": 2, "unit": "tsp"},
+    {"food": "onion", "qty": 20, "unit": "g"},
+    {"food": "peas", "qty": 15, "unit": "g"}
+   ]
+  },
+  {
+   "code": "oats-porridge",
+   "name": "Oats porridge with milk",
+   "aliases": ["oatmeal", "oats with milk", "porridge"],
+   "serving": "bowl",
+   "ingredients": [
+    {"food": "oats", "qty": 40, "unit": "g"},
+    {"food": "milk-whole", "qty": 200, "unit": "g"},
+    {"food": "sugar", "qty": 1, "unit": "tsp"},
+    {"food": "banana", "qty": 0, "unit": "medium"}
+   ]
+  },
+  {
+   "code": "curd-rice",
+   "name": "Curd rice",
+   "aliases": ["dahi chawal", "thayir sadam", "dahi bhaat"],
+   "serving": "plate",
+   "ingredients": [
+    {"food": "rice-white-boiled", "qty": 150, "unit": "g"},
+    {"food": "curd", "qty": 100, "unit": "g"},
+    {"food": "oil-sunflower", "qty": 1, "unit": "tsp"}
+   ]
+  },
+  {
+   "code": "aloo-sabzi",
+   "name": "Aloo sabzi (potato curry)",
+   "aliases": ["aloo ki sabzi", "potato sabzi", "aloo bhaji", "alu sabzi"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "potato-raw", "qty": 150, "unit": "g"},
+    {"food": "oil-sunflower", "qty": 2, "unit": "tsp"},
+    {"food": "onion", "qty": 20, "unit": "g"},
+    {"food": "tomato", "qty": 20, "unit": "g"}
+   ]
+  },
+  {
+   "code": "mixed-veg-sabzi",
+   "name": "Mixed vegetable sabzi",
+   "aliases": ["mix veg", "mixed veg", "sabzi"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "cauliflower", "qty": 50, "unit": "g"},
+    {"food": "carrot", "qty": 30, "unit": "g"},
+    {"food": "peas", "qty": 30, "unit": "g"},
+    {"food": "potato-raw", "qty": 50, "unit": "g"},
+    {"food": "oil-sunflower", "qty": 2, "unit": "tsp"}
+   ]
+  },
+  {
+   "code": "ghee-roti",
+   "name": "Roti with ghee",
+   "aliases": ["ghee chapati", "roti ghee"],
+   "serving": "serving",
+   "ingredients": [
+    {"food": "roti", "qty": 2, "unit": "roti"},
+    {"food": "ghee", "qty": 1, "unit": "tsp"}
+   ]
+  },
+  {
+   "code": "peanut-butter-toast",
+   "name": "Peanut butter toast",
+   "aliases": ["pb toast", "peanut butter sandwich", "peanut butter bread"],
+   "serving": "serving",
+   "ingredients": [
+    {"food": "bread-brown", "qty": 2, "unit": "slice"},
+    {"food": "peanut-butter", "qty": 1, "unit": "tbsp"}
+   ]
+  },
+  {
+   "code": "protein-shake",
+   "name": "Protein shake",
+   "aliases": ["whey shake", "whey protein shake"],
+   "serving": "shake",
+   "ingredients": [
+    {"food": "whey-isolate", "qty": 1, "unit": "scoop"},
+    {"food": "milk-whole", "qty": 0, "unit": "glass (250 ml)"},
+    {"food": "banana", "qty": 0, "unit": "medium"}
+   ]
+  },
+  {
+   "code": "sprouts-salad",
+   "name": "Sprouts salad",
+   "aliases": ["moong sprouts salad", "sprouts chaat", "ankurit moong salad"],
+   "serving": "katori",
+   "ingredients": [
+    {"food": "moong-sprouts", "qty": 100, "unit": "g"},
+    {"food": "onion", "qty": 20, "unit": "g"},
+    {"food": "tomato", "qty": 20, "unit": "g"},
+    {"food": "cucumber", "qty": 30, "unit": "g"}
+   ]
+  }
+ ]
+}

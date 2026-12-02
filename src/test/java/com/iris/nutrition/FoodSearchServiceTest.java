@@ -18,7 +18,7 @@ class FoodSearchServiceTest {
 
     private static FoodSearchResult result(String source, String name, String brand) {
         return new FoodSearchResult(source + ":" + name, name, brand, BigDecimal.valueOf(100), "g",
-                BigDecimal.TEN, null, null, null, null, null, null, null, null, null, source, List.of());
+                BigDecimal.TEN, null, null, null, null, null, null, null, null, null, source, List.of(), null);
     }
 
     private static FoodSource source(String name, boolean external, List<FoodSearchResult> results) {

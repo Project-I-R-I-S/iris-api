@@ -60,7 +60,7 @@ class FoodSearchControllerTest {
                 "usda:173944", "Chicken, broiler or fryers, breast, meat only, raw", null,
                 new BigDecimal("100"), "g",
                 new BigDecimal("120.0"), new BigDecimal("22.5"), new BigDecimal("0.0"), new BigDecimal("2.62"),
-                null, null, new BigDecimal("45.0"), null, null, null, "usda", List.of());
+                null, null, new BigDecimal("45.0"), null, null, null, "usda", List.of(), null);
         when(foodSearchService.search(userId, "chicken breast", false)).thenReturn(List.of(result));
 
         mockMvc.perform(get("/api/v1/nutrition/food-search").param("query", "chicken breast"))

@@ -38,6 +38,7 @@ public class UserService {
         if (req.dailyWaterGoalMl() != null)     u.setDailyWaterGoalMl(req.dailyWaterGoalMl());
         if (req.dailyCalorieGoal() != null)     u.setDailyCalorieGoal(req.dailyCalorieGoal());
         if (req.dailyCaffeineLimitMg() != null) u.setDailyCaffeineLimitMg(req.dailyCaffeineLimitMg());
+        if (req.dailyFiberGoalG() != null)      u.setDailyFiberGoalG(req.dailyFiberGoalG());
 
         return UserResponse.from(u);
     }

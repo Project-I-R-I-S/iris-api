@@ -21,5 +21,6 @@ public record UpdateUserRequest(
         @Size(max = 64) String timezone,
         @Positive @Max(10_000) Integer dailyWaterGoalMl,
         @Positive @Max(10_000) Integer dailyCalorieGoal,
-        @Positive @Max(2_000) Integer dailyCaffeineLimitMg
+        @Positive @Max(2_000) Integer dailyCaffeineLimitMg,
+        @Positive @Max(200) Integer dailyFiberGoalG
 ) { }

@@ -61,6 +61,9 @@ public class User {
     @Column(name = "daily_caffeine_limit_mg", nullable = false)
     private Integer dailyCaffeineLimitMg;
 
+    @Column(name = "daily_fiber_goal_g", nullable = false)
+    private Integer dailyFiberGoalG;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 

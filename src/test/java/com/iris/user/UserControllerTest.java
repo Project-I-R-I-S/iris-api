@@ -55,7 +55,7 @@ class UserControllerTest {
 
     private UserResponse sampleResponse() {
         return new UserResponse(userId, "user@example.com", "User", null, null, 175.0,
-                null, null, "Asia/Kolkata", 2500, null, 400, true);
+                null, null, "Asia/Kolkata", 2500, null, 400, 30, true);
     }
 
     @Test
@@ -71,7 +71,7 @@ class UserControllerTest {
     @Test
     void updateMe_delegatesToServiceWithTheAuthenticatedUsersId() throws Exception {
         UpdateUserRequest req = new UpdateUserRequest(
-                "New Name", null, null, null, null, null, null, null, null, null);
+                "New Name", null, null, null, null, null, null, null, null, null, null);
         when(userService.update(eq(userId), any())).thenReturn(sampleResponse());
 
         mockMvc.perform(patch("/api/v1/users/me")
@@ -83,7 +83,7 @@ class UserControllerTest {
     @Test
     void updateMe_returns400ForANonPositiveHeight() throws Exception {
         UpdateUserRequest invalid = new UpdateUserRequest(
-                null, null, null, -10.0, null, null, null, null, null, null);
+                null, null, null, -10.0, null, null, null, null, null, null, null);
 
         mockMvc.perform(patch("/api/v1/users/me")
                         .contentType("application/json")

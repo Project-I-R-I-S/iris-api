@@ -19,6 +19,7 @@ public record UserResponse(
         Integer dailyWaterGoalMl,
         Integer dailyCalorieGoal,
         Integer dailyCaffeineLimitMg,
+        Integer dailyFiberGoalG,
         boolean emailVerified
 ) {
     public static UserResponse from(User u) {
@@ -35,6 +36,7 @@ public record UserResponse(
                 u.getDailyWaterGoalMl(),
                 u.getDailyCalorieGoal(),
                 u.getDailyCaffeineLimitMg(),
+                u.getDailyFiberGoalG(),
                 u.isEmailVerified()
         );
     }

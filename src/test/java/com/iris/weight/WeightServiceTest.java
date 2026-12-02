@@ -40,7 +40,7 @@ class WeightServiceTest {
 
     private UserResponse userWithHeight(Double heightCm) {
         return new UserResponse(userId, "u@example.com", "User", null, null, heightCm,
-                null, null, "UTC", 2500, null, 400, true);
+                null, null, "UTC", 2500, null, 400, 30, true);
     }
 
     @Test

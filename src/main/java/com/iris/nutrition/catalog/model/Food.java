@@ -24,6 +24,10 @@ public class Food {
 
     public static final String SOURCE_CUSTOM = "custom";
     public static final String SOURCE_INDB = "indb";
+    /** Plain ingredients from USDA FoodData Central, bundled with the app. */
+    public static final String SOURCE_CORE = "core";
+    /** Everyday dishes built from core foods; {@code recipeJson} holds adjustable ingredients. */
+    public static final String SOURCE_DISH = "dish";
 
     @Id
     @GeneratedValue
@@ -83,6 +87,10 @@ public class Food {
     @Column(name = "recipe_json")
     private String recipeJson;
 
+    /** Extra household portions, JSON [{"label": "1 egg", "grams": 50}]; core foods only. */
+    @Column(name = "portions_json")
+    private String portionsJson;
+
     @Column(name = "search_text", nullable = false)
     private String searchText;
 
@@ -96,7 +104,13 @@ public class Food {
 
     /** Recomputes {@link #searchText} (normalised name + brand). Call before saving. */
     public void refreshSearchText() {
-        String text = (name == null ? "" : name) + (brand == null || brand.isBlank() ? "" : " " + brand);
+        refreshSearchText(java.util.List.of());
+    }
+
+    /** As {@link #refreshSearchText()}, also indexing other names the food goes by ("anda", "chawal"). */
+    public void refreshSearchText(java.util.List<String> aliases) {
+        String text = (name == null ? "" : name) + (brand == null || brand.isBlank() ? "" : " " + brand)
+                + (aliases.isEmpty() ? "" : " " + String.join(" ", aliases));
         String normalized = com.iris.nutrition.catalog.SearchNormalizer.indexText(text);
         this.searchText = normalized.length() > 600 ? normalized.substring(0, 600) : normalized;
     }

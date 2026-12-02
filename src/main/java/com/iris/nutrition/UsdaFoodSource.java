@@ -145,7 +145,8 @@ public class UsdaFoodSource implements FoodSource {
                 hasLabelServing ? food.servingSize() : null,
                 hasLabelServing ? servingUnit : null,
                 name(),
-                portions
+                portions,
+                null
         );
     }
 
