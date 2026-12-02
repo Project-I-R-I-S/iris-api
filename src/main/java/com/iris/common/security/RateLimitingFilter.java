@@ -79,7 +79,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     /**
      * Keyed on the remote address only. Reading X-Forwarded-For here would let any
-     * client pick its own bucket by sending a fake header. Behind a proxy (Railway),
+     * client pick its own bucket by sending a fake header. Behind the host's proxy (Render),
      * {@code server.forward-headers-strategy=native} makes Tomcat resolve the real
      * client IP from trusted internal proxies before this filter runs.
      */
