@@ -18,6 +18,6 @@ COPY --from=build /app/target/*.jar app.jar
 RUN chown iris:iris app.jar
 USER iris
 
-# Railway injects PORT at runtime; fall back to SERVER_PORT/8080 for other hosts.
+# Render (like most PaaS hosts) injects PORT at runtime; fall back to SERVER_PORT/8080 elsewhere.
 EXPOSE 8080
 ENTRYPOINT ["sh", "-c", "java -jar app.jar --server.port=${PORT:-${SERVER_PORT:-8080}}"]

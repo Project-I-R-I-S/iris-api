@@ -3,3 +3,16 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+# Production runs one small instance against Neon serverless Postgres, which suspends
+# after 5 idle minutes and wakes on the next connection. Hold no idle connections so
+# Neon can suspend, recycle connections well before Neon drops them, and allow a cold
+# wake-up inside the connection timeout.
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
+      idle-timeout: 60000
+      max-lifetime: 300000
+      connection-timeout: 30000
