@@ -4,10 +4,9 @@ springdoc:
   swagger-ui:
     enabled: false
 
-# Production runs one small instance against Neon serverless Postgres, which suspends
-# after 5 idle minutes and wakes on the next connection. Hold no idle connections so
-# Neon can suspend, recycle connections well before Neon drops them, and allow a cold
-# wake-up inside the connection timeout.
+# Production runs one small instance on Railway's free plan, which sleeps a service only
+# after about 5 minutes without outbound traffic. An open database connection counts as
+# traffic, so hold none while idle. The 30 s timeout covers a database that is also waking up.
 spring:
   datasource:
     hikari:

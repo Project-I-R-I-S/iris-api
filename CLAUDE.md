@@ -14,8 +14,8 @@ mobile app talks only to this REST API, never directly to the database.
 ## Stack
 
 - Java 21, Spring Boot 3.3, Maven
-- PostgreSQL (Neon serverless Postgres for hosted, local Postgres or Docker for dev)
-- Hosted on Render's free plan (`render.yaml`), auto-deployed from `main` after CI passes
+- PostgreSQL (local Postgres or Docker for dev)
+- Hosted on Railway's free plan (`railway.toml`), auto-deployed from `main`
 - Flyway for schema migrations
 - JWT auth (access + refresh, HS256)
 - Google Sign-In via `google-api-client` (server-side ID token verification)
