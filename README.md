@@ -6,8 +6,8 @@ and wellness tracking app.
 - **Java**: 21 (LTS)
 - **Framework**: Spring Boot 3.3
 - **Build**: Maven
-- **Database**: PostgreSQL (Neon serverless Postgres for hosted, local Postgres or Docker for dev)
-- **Hosting**: Render free web service, auto-deployed from `main` after CI passes
+- **Database**: PostgreSQL (local Postgres or Docker for dev)
+- **Hosting**: Railway free plan, auto-deployed from `main`
 - **Auth**: JWT (access + refresh), email/password + Google Sign-In
 - **Schema management**: Flyway
 - **API docs**: OpenAPI 3 via springdoc — Swagger UI at `/swagger-ui.html`
@@ -143,43 +143,33 @@ importing into a public deployment.
 
 ## Deploying
 
-Production runs on free tiers: a **Render** web service (defined in `render.yaml`)
-backed by a **Neon** serverless Postgres database. Once set up, merging to `main`
-deploys automatically after the CI workflow passes. There is no manual deploy step.
+Production runs on **Railway's free plan** ($5 of usage a month, no card). Railway builds the
+`Dockerfile`, reads `railway.toml`, and deploys every merge to `main`. A deploy goes live once
+`/actuator/health` reports `UP`, which includes a database check.
 
-### One-time setup
+### Service settings
 
-1. **Neon:** create a project in **AWS Asia Pacific (Singapore)** so it sits next to
-   the Render service. Under *Connection details*, copy the **direct** connection
-   (not the pooled one): Flyway takes session-level locks that a transaction pooler
-   doesn't support. Convert it to JDBC form, keeping the user and password separate:
+- **Plan:** the workspace must be on *Free* (or *Hobby*). When the 30-day trial ends, services
+  stop until you switch plans and redeploy.
+- **Wait for CI:** turn this on, if offered, so a failing build never deploys.
+- **Variables:** `SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`,
+  `JWT_SECRET` (`openssl rand -base64 48`), `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS`,
+  `USDA_API_KEY`, and these JVM limits for the plan's 512 MB:
 
-   ```
-   DB_URL=jdbc:postgresql://<endpoint-host>/<database>?sslmode=require
-   DB_USERNAME=<role>
-   DB_PASSWORD=<password>
-   ```
+  ```
+  JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:+ExitOnOutOfMemoryError
+  ```
 
-2. **Render:** *New → Blueprint*, select this repository. Render reads `render.yaml`
-   and asks for the secret values: the three `DB_*` values above, `JWT_SECRET`
-   (`openssl rand -base64 48`), `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS` (the web
-   app's origin plus the dev origins) and `USDA_API_KEY`.
+### Free-plan behaviour
 
-3. **First deploy:** Flyway creates the schema and `CoreCatalogSeeder` loads the core
-   foods and dishes on startup. The deploy goes live once `/actuator/health` reports
-   `UP`, which includes a database check. The Indian Nutrient Databank isn't imported
-   automatically; see the licensing note above before importing it.
-
-### Free-tier behaviour
-
-- The Render service **sleeps after 15 minutes without traffic** and takes about a
-  minute (sometimes more, on the free instance's 0.1 CPU) to wake on the next request.
-- Neon **suspends after 5 idle minutes** and wakes on the next connection. The `prod`
-  profile keeps no idle connections, so Neon can suspend, and allows 30 s for a cold
-  connection.
-- The JVM is capped to fit the free instance's 512 MB (see `JAVA_TOOL_OPTIONS` in
-  `render.yaml`); it uses about 250 MB after startup.
+- The service sleeps after 5 to 10 minutes without outbound traffic. The next request wakes it;
+  that request can take around 25 seconds, and may fail once with a 502.
+- Sleeping costs nothing, but the service stops until the next billing cycle if the $5 runs out.
+  Don't point an uptime monitor at it: regular pings keep it awake.
+- Custom domains need the Hobby plan, so clients use the `*.up.railway.app` address.
 - Auth rate-limit counters are in memory, so they reset when the service restarts or wakes.
+
+The Indian Nutrient Databank isn't imported automatically; see the licensing note above.
 
 ## License
 
